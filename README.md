@@ -35,19 +35,33 @@
 
 ## 🖼️ Screenshots | 界面预览
 
-| Cover View | Info View |
-| :---: | :---: |
-| *(Insert your screenshot here)* | *(Insert your screenshot here)* |
-| 封面视图 | 信息视图 |
+| Cover View | Info View | Playback View | Dark Mode |
+| :---: | :---: | :---: | :---: |
+| ![1](screenshots/1.png) | ![2](screenshots/2.png) | ![3](screenshots/3.png) | ![4](screenshots/4.png) |
+
+| Settings | Library | Equalizer | About |
+| :---: | :---: | :---: | :---: |
+| ![5](screenshots/5.png) | ![6](screenshots/6.png) | ![7](screenshots/7.png) | ![8](screenshots/8.png) |
 
 <details>
-<summary>📸 Click to see more | 点击查看更多截图</summary>
+<summary>📸 Click to view all screenshots | 点击查看所有截图</summary>
 <br>
+
+| Cover View | Info View |
+| :---: | :---: |
+| ![1](screenshots/1.png) | ![2](screenshots/2.png) |
 
 | Playback View | Dark Mode |
 | :---: | :---: |
-| *(Insert your screenshot here)* | *(Insert your screenshot here)* |
-| 播放界面 | 深色模式 |
+| ![3](screenshots/3.png) | ![4](screenshots/4.png) |
+
+| Settings | Library |
+| :---: | :---: |
+| ![5](screenshots/5.png) | ![6](screenshots/6.png) |
+
+| Equalizer | About |
+| :---: | :---: |
+| ![7](screenshots/7.png) | ![8](screenshots/8.png) |
 
 </details>
 
@@ -73,18 +87,73 @@
 git clone https://github.com/yourusername/melux.git
 cd melux
 
-# 2. Install dependencies | 安装依赖
-pip install flet flet-audio
+# 2. Create and activate virtual environment (recommended) | 创建并激活虚拟环境（推荐）
+python -m venv venv
+# Windows (CMD)
+venv\Scripts\activate.bat
+# Windows (PowerShell)
+venv\Scripts\Activate.ps1
+# macOS / Linux
+source venv/bin/activate
 
-# 3. Run the app | 运行应用
+# 3. Install dependencies | 安装依赖
+pip install flet flet-audio mutagen
+
+# 4. Run the app | 运行应用
 python main.py
 ```
 
-### 📦 Build with PyInstaller | 使用 PyInstaller 打包
+### 📦 Option 3: Build with PyInstaller | 方式三：使用 PyInstaller 打包
 
 ```bash
-pyinstaller --onefile --windowed --add-data "assets;assets" --add-data "info;info" --add-data "flet_client.zip;." main.py
+# 1. Install PyInstaller | 安装 PyInstaller
+pip install pyinstaller
+
+# 2. PowerShell build command (use backtick ` for line continuation) | PowerShell 打包命令（使用反引号 ` 换行）
+pyinstaller --noconfirm --onefile --windowed `
+    --icon "assets\icon.ico" `
+    --name "Melux" `
+    --strip --optimize 2 `
+    --distpath "$env:USERPROFILE\Desktop" `
+    --hidden-import flet `
+    --hidden-import flet_audio `
+    --hidden-import mutagen `
+    --hidden-import httpx `
+    --hidden-import msgpack `
+    --hidden-import oauthlib `
+    --hidden-import repath `
+    --hidden-import rich `
+    --hidden-import flet_desktop `
+    --add-data "assets;assets" `
+    --add-data "info;info" `
+    --add-data "flet_client.zip;." `
+    "main.py"
 ```
+
+```cmd
+# CMD build command (use ^ for line continuation) | CMD 打包命令（使用 ^ 换行）
+pyinstaller --noconfirm --onefile --windowed ^
+    --icon "assets\icon.ico" ^
+    --name "Melux" ^
+    --strip --optimize 2 ^
+    --distpath "%USERPROFILE%\Desktop" ^
+    --hidden-import flet ^
+    --hidden-import flet_audio ^
+    --hidden-import mutagen ^
+    --hidden-import httpx ^
+    --hidden-import msgpack ^
+    --hidden-import oauthlib ^
+    --hidden-import repath ^
+    --hidden-import rich ^
+    --hidden-import flet_desktop ^
+    --add-data "assets;assets" ^
+    --add-data "info;info" ^
+    --add-data "flet_client.zip;." ^
+    "main.py"
+```
+
+> **Note:** If you have [UPX](https://upx.github.io/) installed, add `--upx-dir "path\to\upx"` to reduce file size.
+> **注意:** 如果安装了 [UPX](https://upx.github.io/)，可添加 `--upx-dir "path\to\upx"` 参数以减小文件体积。
 
 ---
 
@@ -94,7 +163,7 @@ pyinstaller --onefile --windowed --add-data "assets;assets" --add-data "info;inf
 |:---|:---|:---|
 | **UI Framework** | [Flet](https://flet.dev/) | 基于 Flutter 的 Python GUI 框架 |
 | **Audio Playback** | [flet-audio](https://github.com/flet-dev/flet-audio) | Flet 音频播放扩展 |
-| **Metadata Parsing** | `info.info_reader` (custom) | 自研元数据解析模块 |
+| **Metadata Parsing** | [mutagen](https://mutagen.readthedocs.io/) | 音频元数据解析库 |
 | **System Interaction** | `winreg`, `ctypes` | Windows 注册表与系统 API |
 | **Installer** | [Inno Setup](https://jrsoftware.org/isinfo.php) | 专业的 Windows 安装程序制作工具 |
 | **App Icon** | [AppIcon Forge](https://github.com/zhangyu1818/appicon-forge) | 开源图标生成工具 |
@@ -166,6 +235,7 @@ This project is licensed under the **MIT License** – see the [LICENSE](LICENSE
 
 - [Flet](https://flet.dev/) – for the amazing Python GUI framework
 - [flet-audio](https://github.com/flet-dev/flet-audio) – for the audio playback extension
+- [mutagen](https://mutagen.readthedocs.io/) – for audio metadata parsing
 - [AppIcon Forge](https://github.com/zhangyu1818/appicon-forge) – for the beautiful app icon
 - [Inno Setup](https://jrsoftware.org/isinfo.php) – for the professional installer
 - All users who provided feedback and suggestions
@@ -174,4 +244,4 @@ This project is licensed under the **MIT License** – see the [LICENSE](LICENSE
 
 > Made with ❤️ by **Melux Team** | 用 ❤️ 制作
 
-> *README generated on 2026-08-03 12:08:57*
+> *README generated on 2026-08-03 12:20:55*
