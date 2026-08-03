@@ -1,10 +1,14 @@
 import os, sys, zipfile, tempfile, ctypes, winreg, struct, asyncio
 from pathlib import Path
-from typing import Optional, Dict, Any
+from collections import Counter
 
 import flet as ft
 import flet_audio as fta
 from info.info_reader import get_audio_info
+from PIL import Image
+import io
+import base64
+import colorsys
 
 # ============================================================================
 #  加载 flet_client
@@ -119,13 +123,110 @@ def is_float_wav(p):
 
 def qcolor(q): return QUALITY_COLORS.get(q, 'white')
 def qlabel(q): return {'Hi-Res':'Hi-Res 高解析度','SQ':'SQ 无损品质','HQ':'HQ 高品质'}.get(q, q)
-def fmt_time(s): return f"{s // 60}:{s % 60:02d}"
 
-if not check_assoc(): reg_assoc()
+# ============================================================================
+#  颜色提取功能
+# ============================================================================
+
+def rgb_to_hsv(r, g, b):
+    return colorsys.rgb_to_hsv(r/255.0, g/255.0, b/255.0)
+
+def hex_to_rgb(hex_color):
+    hex_color = hex_color.lstrip('#')
+    return tuple(int(hex_color[i:i+2], 16) for i in (0, 2, 4))
+
+def rgb_to_hex(rgb):
+    return f'#{rgb[0]:02x}{rgb[1]:02x}{rgb[2]:02x}'
+
+def extract_dominant_color_from_image(image_data, is_dark_theme):
+    try:
+        if isinstance(image_data, str):
+            if image_data.startswith('data:image'):
+                image_data = image_data.split(',')[1]
+            image_data = base64.b64decode(image_data)
+        
+        img = Image.open(io.BytesIO(image_data))
+        img.thumbnail((200, 200))
+        img = img.convert('RGB')
+        pixels = list(img.getdata())
+        
+        color_count = Counter(pixels)
+        top_colors = color_count.most_common(50)
+        
+        suitable_colors = []
+        for (r, g, b), count in top_colors:
+            h, s, v = rgb_to_hsv(r, g, b)
+            if s < 0.15 or v < 0.2 or v > 0.95:
+                continue
+            
+            if is_dark_theme and v > 0.5:
+                score = v * 10 + s * 5 + (count / len(pixels)) * 100
+                suitable_colors.append(((r, g, b), score))
+            elif not is_dark_theme and v < 0.7:
+                score = (1 - v) * 10 + s * 5 + (count / len(pixels)) * 100
+                suitable_colors.append(((r, g, b), score))
+        
+        if not suitable_colors:
+            for (r, g, b), count in top_colors:
+                h, s, v = rgb_to_hsv(r, g, b)
+                if s > 0.1 and v > 0.2 and v < 0.9:
+                    if is_dark_theme:
+                        score = v * 10 + count / len(pixels) * 100
+                    else:
+                        score = (1 - v) * 10 + count / len(pixels) * 100
+                    suitable_colors.append(((r, g, b), score))
+        
+        if not suitable_colors:
+            return None
+        
+        suitable_colors.sort(key=lambda x: x[1], reverse=True)
+        top_suitable = suitable_colors[:5]
+        
+        total_score = sum(score for _, score in top_suitable)
+        weighted_r = weighted_g = weighted_b = 0
+        for (r, g, b), score in top_suitable:
+            weight = score / total_score
+            weighted_r += r * weight
+            weighted_g += g * weight
+            weighted_b += b * weight
+        
+        return rgb_to_hex((int(weighted_r), int(weighted_g), int(weighted_b)))
+    except:
+        return None
+
+def adjust_color_for_theme(hex_color, is_dark_theme):
+    r, g, b = hex_to_rgb(hex_color)
+    h, s, v = rgb_to_hsv(r, g, b)
+    
+    if is_dark_theme:
+        if v < 0.5:
+            v = 0.6
+        elif v < 0.6:
+            v = v * 1.3
+    else:
+        if v > 0.7:
+            v = 0.6
+        elif v > 0.6:
+            v = v * 0.8
+    
+    r, g, b = [int(x * 255) for x in colorsys.hsv_to_rgb(h, s, v)]
+    return rgb_to_hex((r, g, b))
+
+def get_accent_color_from_info(info, is_dark_theme):
+    if info:
+        cover = info.get('cover')
+        if cover:
+            if isinstance(cover, (bytes, str)):
+                dominant_color = extract_dominant_color_from_image(cover, is_dark_theme)
+                if dominant_color:
+                    return adjust_color_for_theme(dominant_color, is_dark_theme)
+    return get_accent()
 
 # ============================================================================
 #  解析参数
 # ============================================================================
+
+if not check_assoc(): reg_assoc()
 
 file_path = sys.argv[1].strip('"').strip() if len(sys.argv) > 1 else ""
 if file_path and file_path.lower().endswith('.zip'):
@@ -153,6 +254,7 @@ async def main(p: ft.Page):
     p.window.width = p.window.height = 480
     p.padding = 15
     p.window.resizable = p.window.maximizable = False
+    
     p.update()
     ip = rp("assets/icon.ico")
     if os.path.exists(ip): p.window.icon = ip
@@ -176,8 +278,8 @@ async def main(p: ft.Page):
         p.update()
         return
 
-    accent = get_accent()
-    inactive = get_inactive()
+    current_accent = get_accent_color_from_info(info, get_theme() == 'dark')
+    current_inactive = get_inactive()
 
     def build_info_rows(data):
         fields = [("标题",'title'),("歌手",'artist'),("专辑",'album'),("时长",'duration'),
@@ -198,7 +300,14 @@ async def main(p: ft.Page):
         return rows
 
     def build_cover():
-        cover = ft.Image(src=info.get('cover'), fit=ft.BoxFit.FILL) if info.get('cover') else ft.Icon(ft.Icons.MUSIC_NOTE, size=80, color=ft.Colors.GREY_400)
+        cover_data = info.get('cover')
+        if cover_data:
+            if isinstance(cover_data, str) and not cover_data.startswith('data:image'):
+                cover_data = f"data:image/jpeg;base64,{cover_data}"
+            cover = ft.Image(src=cover_data, fit=ft.BoxFit.FILL)
+        else:
+            cover = ft.Icon(ft.Icons.MUSIC_NOTE, size=80, color=ft.Colors.GREY_400)
+        
         qt = reason if is_unplayable else info.get('quality', '')
         qc = ft.Colors.RED_400 if is_unplayable else qcolor(info.get('quality', ''))
         return [
@@ -214,7 +323,7 @@ async def main(p: ft.Page):
             ft.Text(qt, size=13, weight=ft.FontWeight.BOLD, color=qc, text_align=ft.TextAlign.CENTER),
         ]
 
-    cover_text, info_text = ft.Text("封面", color=accent), ft.Text("信息", color=accent)
+    cover_text, info_text = ft.Text("封面", color=current_accent), ft.Text("信息", color=current_accent)
 
     def change_label(e):
         home.controls[:] = [ft.CupertinoSlidingSegmentedButton(selected_index=e.control.selected_index, controls=[cover_text, info_text], on_change=change_label)]
@@ -223,42 +332,55 @@ async def main(p: ft.Page):
         ])
         home.update()
 
-    # === 进度条（无拇指按钮，左边界10，右边界0） ===
-    is_dragging = False
+    # === 进度条 ===
     play_state, is_paused = 1, False
     th, sh = 20, 30
-    lm, rm = 10, 0  # 左边界10，右边界0
+    lm, rm = 10, 0
 
     slider_stack = ft.Stack(expand=True, height=sh, clip_behavior=ft.ClipBehavior.NONE, controls=[])
 
     def get_cw():
         return slider_stack.width if hasattr(slider_stack, 'width') and slider_stack.width else 400
 
-    # 背景轨道
     track_bg = ft.Container(top=sh//2 - th//2, left=lm, width=get_cw() - lm - rm, height=th,
-                            border_radius=th//2, bgcolor=inactive)
+                            border_radius=th//2, bgcolor=current_inactive)
 
     slider_stack.controls = [
         track_bg,
-        track_active := ft.Container(top=sh//2 - th//2, left=lm, height=th, border_radius=th//2, bgcolor=accent, width=0),
+        track_active := ft.Container(top=sh//2 - th//2, left=lm, height=th, border_radius=th//2, bgcolor=current_accent, width=0),
         ft.GestureDetector(content=ft.Container(expand=True, height=sh, bgcolor=ft.Colors.TRANSPARENT),
                           on_tap_down=lambda e: on_tap_down(e)),
     ]
 
-    cur_theme = get_theme()
-    async def check_theme():
-        nonlocal cur_theme
-        while True:
-            await asyncio.sleep(1)
-            try:
-                nt = get_theme()
-                if nt != cur_theme:
-                    cur_theme = nt
-                    track_bg.bgcolor = get_inactive()
-                    try: track_bg.update()
-                    except RuntimeError: pass
-            except: pass
-    asyncio.create_task(check_theme())
+    def update_ui_colors(new_accent, new_inactive):
+        nonlocal current_accent, current_inactive
+        current_accent = new_accent
+        current_inactive = new_inactive
+        
+        playbutton.icon_color = new_accent
+        try: playbutton.update()
+        except: pass
+        
+        cover_text.color = new_accent
+        info_text.color = new_accent
+        try:
+            cover_text.update()
+            info_text.update()
+        except: pass
+        
+        track_bg.bgcolor = new_inactive
+        track_active.bgcolor = new_accent
+        try:
+            track_bg.update()
+            track_active.update()
+        except: pass
+        
+        try:
+            home.controls[0].controls[0].color = new_accent
+            home.controls[0].controls[1].color = new_accent
+            home.update()
+        except:
+            pass
 
     def get_uw(): return max(0, get_cw() - lm - rm)
     def get_val(x):
@@ -271,10 +393,9 @@ async def main(p: ft.Page):
         if uw <= 0: return
         track_active.width = v * uw
         try: track_active.update()
-        except RuntimeError: pass
+        except: pass
 
     def on_tap_down(e):
-        """点击进度条跳转"""
         nonlocal is_paused, play_state
         if hasattr(e, 'local_position') and total_sec > 0 and not is_unplayable:
             x = e.local_position.x
@@ -287,12 +408,12 @@ async def main(p: ft.Page):
             if is_paused:
                 asyncio.create_task(audio.resume())
                 is_paused, play_state = False, 1
-                playbutton.icon, playbutton.icon_color = ft.Icons.PAUSE, accent
+                playbutton.icon, playbutton.icon_color = ft.Icons.PAUSE, current_accent
                 playbutton.update()
             elif play_state == 0 and not is_paused:
                 asyncio.create_task(audio.play())
                 play_state = 1
-                playbutton.icon, playbutton.icon_color = ft.Icons.PAUSE, accent
+                playbutton.icon, playbutton.icon_color = ft.Icons.PAUSE, current_accent
                 playbutton.update()
 
     def update_bar(e):
@@ -303,21 +424,21 @@ async def main(p: ft.Page):
             try:
                 track_active.width = prog * uw
                 track_active.update()
-            except RuntimeError: pass
+            except: pass
 
     # === 播放控制 ===
     async def play(e):
         nonlocal play_state, is_paused
         if is_unplayable: return
         if playbutton.icon == ft.Icons.PLAY_ARROW:
-            playbutton.icon, playbutton.icon_color = ft.Icons.PAUSE, accent
+            playbutton.icon, playbutton.icon_color = ft.Icons.PAUSE, current_accent
             playbutton.update()
             if play_state == 0 and not is_paused:
                 await audio.play(); play_state = 1
             else:
                 await audio.resume(); play_state, is_paused = 1, False
         else:
-            playbutton.icon, playbutton.icon_color = ft.Icons.PLAY_ARROW, accent
+            playbutton.icon, playbutton.icon_color = ft.Icons.PLAY_ARROW, current_accent
             playbutton.update()
             await audio.pause(); is_paused = True
 
@@ -328,8 +449,8 @@ async def main(p: ft.Page):
             try:
                 track_active.width = 0
                 track_active.update()
-            except RuntimeError: pass
-            playbutton.icon, playbutton.icon_color = ft.Icons.PLAY_ARROW, accent
+            except: pass
+            playbutton.icon, playbutton.icon_color = ft.Icons.PLAY_ARROW, current_accent
             playbutton.update()
         elif e.state == fta.AudioState.PLAYING:
             play_state, is_paused = 1, False
@@ -340,9 +461,8 @@ async def main(p: ft.Page):
     p.services.append(audio)
 
     playbutton = ft.IconButton(icon=ft.Icons.PAUSE if not is_unplayable else ft.Icons.PLAY_ARROW,
-                              icon_size=23, on_click=play, icon_color=accent)
+                              icon_size=23, on_click=play, icon_color=current_accent)
 
-    # 底部布局，右侧无间距
     p.bottom_appbar = ft.BottomAppBar(bgcolor=p.bgcolor, height=60, padding=5,
         content=ft.Row(spacing=0, controls=[playbutton, slider_stack, ft.Container(width=0)]))
 
@@ -351,5 +471,24 @@ async def main(p: ft.Page):
 
     p.add(ft.Row([ft.Container(expand=True), home, ft.Container(expand=True)]))
     p.update()
+
+    # === 主题监控 ===
+    async def monitor_theme_changes():
+        last_theme = get_theme()
+        last_accent = get_accent()
+        while True:
+            await asyncio.sleep(1)
+            try:
+                current_theme = get_theme()
+                current_accent = get_accent()
+                if current_theme != last_theme or current_accent != last_accent:
+                    new_accent = get_accent_color_from_info(info, current_theme == 'dark')
+                    update_ui_colors(new_accent, get_inactive())
+                    last_theme = current_theme
+                    last_accent = current_accent
+            except:
+                pass
+    
+    asyncio.create_task(monitor_theme_changes())
 
 ft.run(main)
