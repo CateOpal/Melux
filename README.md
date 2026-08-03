@@ -35,11 +35,11 @@
 
 ## 🖼️ Screenshots | 界面预览
 
-| Cover View | Info View | Playback View | Dark Mode |
+| Cover View/封面 | Info View/信息 | Info View | Launch View启动页面 |
 | :---: | :---: | :---: | :---: |
 | ![1](screenshots/1.png) | ![2](screenshots/2.png) | ![3](screenshots/3.png) | ![4](screenshots/4.png) |
 
-| Settings | Library | Equalizer | About |
+| 不支持float wav文件 | 不支持dff dsd文件 | 文件关联 | 安装 |
 | :---: | :---: | :---: | :---: |
 | ![5](screenshots/5.png) | ![6](screenshots/6.png) | ![7](screenshots/7.png) | ![8](screenshots/8.png) |
 
@@ -92,20 +92,23 @@ python -m venv venv
 # Windows (CMD)
 venv\Scripts\activate.bat
 # Windows (PowerShell)
-venv\Scripts\Activate.ps1
-# macOS / Linux
 source venv/bin/activate
 
 # 3. Install dependencies | 安装依赖
 pip install flet flet-audio mutagen
 
 # 4. Run the app | 运行应用
-python main.py
+python main.py "your_music_file"
 ```
 
 ### 📦 Option 3: Build with PyInstaller | 方式三：使用 PyInstaller 打包
 
 ```bash
+#推荐使用auto-py-to-exe打包单个exe，大小为120mb左右，以下为优化打包指令，打包后105mb左右
+#提升不大，不建议使用
+pip install auto-py-to-exe
+auto-py-to-exe
+
 # 1. Install PyInstaller | 安装 PyInstaller
 pip install pyinstaller
 
