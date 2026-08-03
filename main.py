@@ -223,28 +223,26 @@ async def main(p: ft.Page):
         ])
         home.update()
 
-    # === 滑块 ===
+    # === 进度条（无拇指按钮，左边界10，右边界0） ===
     is_dragging = False
     play_state, is_paused = 1, False
     th, sh = 20, 30
-    lm, rm = 0, 20
+    lm, rm = 10, 0  # 左边界10，右边界0
 
     slider_stack = ft.Stack(expand=True, height=sh, clip_behavior=ft.ClipBehavior.NONE, controls=[])
 
     def get_cw():
         return slider_stack.width if hasattr(slider_stack, 'width') and slider_stack.width else 400
 
+    # 背景轨道
     track_bg = ft.Container(top=sh//2 - th//2, left=lm, width=get_cw() - lm - rm, height=th,
                             border_radius=th//2, bgcolor=inactive)
 
     slider_stack.controls = [
         track_bg,
         track_active := ft.Container(top=sh//2 - th//2, left=lm, height=th, border_radius=th//2, bgcolor=accent, width=0),
-        thumb := ft.Container(width=th, height=th, border_radius=th//2, bgcolor=accent, left=lm, top=sh//2 - th//2,
-                             shadow=ft.BoxShadow(spread_radius=1, blur_radius=3, color=ft.Colors.BLACK26)),
         ft.GestureDetector(content=ft.Container(expand=True, height=sh, bgcolor=ft.Colors.TRANSPARENT),
-                          on_pan_start=lambda e: on_pan_start(e), on_pan_update=lambda e: on_pan_update(e),
-                          on_pan_end=lambda e: on_pan_end(e), on_tap_down=lambda e: on_tap_down(e)),
+                          on_tap_down=lambda e: on_tap_down(e)),
     ]
 
     cur_theme = get_theme()
@@ -274,27 +272,18 @@ async def main(p: ft.Page):
         track_active.width = v * uw
         try: track_active.update()
         except RuntimeError: pass
-        max_l = lm + uw - th
-        pos = v * (uw - th) + lm + th/2
-        thumb.left = min(pos - th/2, max_l)
-        try: thumb.update()
-        except RuntimeError: pass
 
-    def on_pan_start(e):
-        nonlocal is_dragging
-        is_dragging = True
-        if hasattr(e, 'local_position'): update_slider(get_val(e.local_position.x))
-
-    def on_pan_update(e):
-        if is_dragging and hasattr(e, 'local_delta'):
-            update_slider(get_val(thumb.left + th/2 + e.local_delta.x))
-
-    def on_pan_end(e):
-        nonlocal is_dragging, is_paused, play_state
-        is_dragging = False
-        if total_sec > 0 and not is_unplayable:
-            v = get_val(thumb.left + th/2)
-            asyncio.create_task(audio.seek(int(v * total_sec * 1000)))
+    def on_tap_down(e):
+        """点击进度条跳转"""
+        nonlocal is_paused, play_state
+        if hasattr(e, 'local_position') and total_sec > 0 and not is_unplayable:
+            x = e.local_position.x
+            v = get_val(x)
+            update_slider(v)
+            
+            target_ms = int(v * total_sec * 1000)
+            asyncio.create_task(audio.seek(target_ms))
+            
             if is_paused:
                 asyncio.create_task(audio.resume())
                 is_paused, play_state = False, 1
@@ -306,36 +295,14 @@ async def main(p: ft.Page):
                 playbutton.icon, playbutton.icon_color = ft.Icons.PAUSE, accent
                 playbutton.update()
 
-    def on_tap_down(e):
-        nonlocal is_paused, play_state
-        if hasattr(e, 'local_position'):
-            v = get_val(e.local_position.x)
-            update_slider(v)
-            if total_sec > 0 and not is_unplayable:
-                asyncio.create_task(audio.seek(int(v * total_sec * 1000)))
-                if is_paused:
-                    asyncio.create_task(audio.resume())
-                    is_paused, play_state = False, 1
-                    playbutton.icon, playbutton.icon_color = ft.Icons.PAUSE, accent
-                    playbutton.update()
-                elif play_state == 0 and not is_paused:
-                    asyncio.create_task(audio.play())
-                    play_state = 1
-                    playbutton.icon, playbutton.icon_color = ft.Icons.PAUSE, accent
-                    playbutton.update()
-
     def update_bar(e):
-        if total_sec > 0 and not is_dragging:
+        if total_sec > 0:
             prog = min(1.0, e.position / (total_sec * 1000))
             uw = get_uw()
             if uw <= 0: return
             try:
                 track_active.width = prog * uw
                 track_active.update()
-                max_l = lm + uw - th
-                pos = prog * (uw - th) + lm + th/2
-                thumb.left = min(pos - th/2, max_l)
-                thumb.update()
             except RuntimeError: pass
 
     # === 播放控制 ===
@@ -359,8 +326,8 @@ async def main(p: ft.Page):
         if e.state == fta.AudioState.COMPLETED:
             play_state, is_paused = 0, False
             try:
-                track_active.width, thumb.left = 0, lm
-                track_active.update(), thumb.update()
+                track_active.width = 0
+                track_active.update()
             except RuntimeError: pass
             playbutton.icon, playbutton.icon_color = ft.Icons.PLAY_ARROW, accent
             playbutton.update()
@@ -375,8 +342,9 @@ async def main(p: ft.Page):
     playbutton = ft.IconButton(icon=ft.Icons.PAUSE if not is_unplayable else ft.Icons.PLAY_ARROW,
                               icon_size=23, on_click=play, icon_color=accent)
 
-    p.bottom_appbar = ft.BottomAppBar(bgcolor=p.bgcolor, height=60, padding=10,
-        content=ft.Row(spacing=10, controls=[playbutton, slider_stack, ft.Container(width=10)]))
+    # 底部布局，右侧无间距
+    p.bottom_appbar = ft.BottomAppBar(bgcolor=p.bgcolor, height=60, padding=5,
+        content=ft.Row(spacing=0, controls=[playbutton, slider_stack, ft.Container(width=0)]))
 
     home = ft.Column(horizontal_alignment=ft.CrossAxisAlignment.CENTER, spacing=0,
         controls=[ft.CupertinoSlidingSegmentedButton(selected_index=0, controls=[cover_text, info_text], on_change=change_label)] + build_cover())
