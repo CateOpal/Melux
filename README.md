@@ -3,8 +3,8 @@
 > **A sleek and minimalist local music player** | **一款优雅简洁的本地音乐播放器**
 
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Python](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/)
-[![Flet](https://img.shields.io/badge/flet-latest-green.svg)](https://flet.dev/)
+[![Python](https://img.shields.io/badge/python-3.11.0-blue.svg)](https://www.python.org/)
+[![Flet](https://img.shields.io/badge/flet-0.86.4.svg)](https://flet.dev/)
 [![Platform](https://img.shields.io/badge/platform-Windows-lightgrey.svg)]()
 [![Release](https://img.shields.io/github/v/release/yourusername/melux)](https://github.com/yourusername/melux/releases)
 
