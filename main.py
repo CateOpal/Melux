@@ -5,10 +5,6 @@ from collections import Counter
 import flet as ft
 import flet_audio as fta
 from info.info_reader import get_audio_info
-from PIL import Image
-import io
-import base64
-import colorsys
 
 # ============================================================================
 #  加载 flet_client
@@ -37,8 +33,18 @@ APP_NAME, PROG_ID = "Melux", "Melux.File"
 SUPPORTED_EXTS = ['.mp3', '.wav', '.flac', '.ogg', '.m4a', '.wma']
 UNSUPPORTED_EXTS = ['.dsf', '.dff', '.dsd', '.sacd', '.iso']
 ALL_AUDIO_EXTS = SUPPORTED_EXTS + UNSUPPORTED_EXTS
-QUALITY_COLORS = {'Hi-Res': 'yellow', 'SQ': 'purple', 'HQ': 'green'}
 INACTIVE_COLOR_DARK, INACTIVE_COLOR_LIGHT = '#3B4858', '#D7E3F7'
+
+QUALITY_COLORS_BASE = {
+    'Hi-Res': '#FFD700',
+    'SQ': '#9B59B6',
+    'HQ': '#2ECC71'
+}
+
+def get_quality_color(q, is_dark_theme):
+    if q == 'Hi-Res':
+        return '#FFD700' if is_dark_theme else '#B8860B'
+    return QUALITY_COLORS_BASE.get(q, 'white')
 
 # ============================================================================
 #  工具函数
@@ -121,12 +127,21 @@ def is_float_wav(p):
             return False
     except: return False
 
-def qcolor(q): return QUALITY_COLORS.get(q, 'white')
-def qlabel(q): return {'Hi-Res':'Hi-Res 高解析度','SQ':'SQ 无损品质','HQ':'HQ 高品质'}.get(q, q)
+def qlabel(q):
+    return {'Hi-Res':'Hi-Res 高解析度','SQ':'SQ 无损品质','HQ':'HQ 高品质'}.get(q, q)
 
 # ============================================================================
-#  颜色提取功能
+#  颜色提取功能（使用 PIL，但优化使用）
 # ============================================================================
+
+try:
+    from PIL import Image
+    import io
+    import base64
+    import colorsys
+    PIL_AVAILABLE = True
+except ImportError:
+    PIL_AVAILABLE = False
 
 def rgb_to_hsv(r, g, b):
     return colorsys.rgb_to_hsv(r/255.0, g/255.0, b/255.0)
@@ -140,44 +155,47 @@ def rgb_to_hex(rgb):
 
 def extract_dominant_color_from_image(image_data, is_dark_theme):
     try:
-        if isinstance(image_data, str):
-            if image_data.startswith('data:image'):
-                image_data = image_data.split(',')[1]
-            image_data = base64.b64decode(image_data)
-        
         img = Image.open(io.BytesIO(image_data))
-        img.thumbnail((200, 200))
+        img.thumbnail((100, 100))  # 缩略图减小到100x100加速
         img = img.convert('RGB')
-        pixels = list(img.getdata())
+        
+        try:
+            pixels = list(img.get_flattened_data())
+        except AttributeError:
+            pixels = list(img.getdata())
         
         color_count = Counter(pixels)
         top_colors = color_count.most_common(50)
         
         suitable_colors = []
+        total_pixels = len(pixels)
+        
         for (r, g, b), count in top_colors:
             h, s, v = rgb_to_hsv(r, g, b)
-            if s < 0.15 or v < 0.2 or v > 0.95:
+            
+            if s < 0.05 or v < 0.15 or v > 0.95:
                 continue
             
-            if is_dark_theme and v > 0.5:
-                score = v * 10 + s * 5 + (count / len(pixels)) * 100
+            if is_dark_theme and v > 0.4:
+                score = v * 10 + s * 3 + (count / total_pixels) * 100
                 suitable_colors.append(((r, g, b), score))
-            elif not is_dark_theme and v < 0.7:
-                score = (1 - v) * 10 + s * 5 + (count / len(pixels)) * 100
+            elif not is_dark_theme and v < 0.75:
+                score = (1 - v) * 10 + s * 3 + (count / total_pixels) * 100
                 suitable_colors.append(((r, g, b), score))
         
         if not suitable_colors:
             for (r, g, b), count in top_colors:
                 h, s, v = rgb_to_hsv(r, g, b)
-                if s > 0.1 and v > 0.2 and v < 0.9:
+                if s > 0.02 and v > 0.1 and v < 0.95:
                     if is_dark_theme:
-                        score = v * 10 + count / len(pixels) * 100
+                        score = v * 10 + count / total_pixels * 100
                     else:
-                        score = (1 - v) * 10 + count / len(pixels) * 100
+                        score = (1 - v) * 10 + count / total_pixels * 100
                     suitable_colors.append(((r, g, b), score))
         
         if not suitable_colors:
-            return None
+            brightest = max(top_colors[:20], key=lambda x: rgb_to_hsv(x[0][0], x[0][1], x[0][2])[2])
+            return rgb_to_hex(brightest[0])
         
         suitable_colors.sort(key=lambda x: x[1], reverse=True)
         top_suitable = suitable_colors[:5]
@@ -213,13 +231,29 @@ def adjust_color_for_theme(hex_color, is_dark_theme):
     return rgb_to_hex((r, g, b))
 
 def get_accent_color_from_info(info, is_dark_theme):
-    if info:
-        cover = info.get('cover')
-        if cover:
-            if isinstance(cover, (bytes, str)):
-                dominant_color = extract_dominant_color_from_image(cover, is_dark_theme)
-                if dominant_color:
-                    return adjust_color_for_theme(dominant_color, is_dark_theme)
+    if not info or not PIL_AVAILABLE:
+        return get_accent()
+    
+    cover = info.get('cover')
+    if not cover:
+        return get_accent()
+    
+    try:
+        if isinstance(cover, str):
+            if cover.startswith('data:image'):
+                cover = cover.split(',')[1]
+            image_data = base64.b64decode(cover)
+        elif isinstance(cover, bytes):
+            image_data = cover
+        else:
+            return get_accent()
+    except:
+        return get_accent()
+    
+    dominant_color = extract_dominant_color_from_image(image_data, is_dark_theme)
+    if dominant_color:
+        return adjust_color_for_theme(dominant_color, is_dark_theme)
+    
     return get_accent()
 
 # ============================================================================
@@ -278,8 +312,12 @@ async def main(p: ft.Page):
         p.update()
         return
 
-    current_accent = get_accent_color_from_info(info, get_theme() == 'dark')
+    is_dark_theme = get_theme() == 'dark'
+    current_accent = get_accent_color_from_info(info, is_dark_theme)
     current_inactive = get_inactive()
+
+    def get_quality_color_by_theme(q):
+        return get_quality_color(q, is_dark_theme)
 
     def build_info_rows(data):
         fields = [("标题",'title'),("歌手",'artist'),("专辑",'album'),("时长",'duration'),
@@ -289,7 +327,7 @@ async def main(p: ft.Page):
         rows = []
         for label, key in fields:
             v = data.get(key, '')
-            c = qcolor(v) if key == 'quality' else None
+            c = get_quality_color_by_theme(v) if key == 'quality' else None
             dv = qlabel(v) if key == 'quality' else v
             rows.append(ft.Row([
                 ft.Text(label, size=15, weight=ft.FontWeight.BOLD),
@@ -309,7 +347,7 @@ async def main(p: ft.Page):
             cover = ft.Icon(ft.Icons.MUSIC_NOTE, size=80, color=ft.Colors.GREY_400)
         
         qt = reason if is_unplayable else info.get('quality', '')
-        qc = ft.Colors.RED_400 if is_unplayable else qcolor(info.get('quality', ''))
+        qc = ft.Colors.RED_400 if is_unplayable else get_quality_color_by_theme(qt)
         return [
             ft.Container(height=15),
             ft.Container(expand=True, height=220, width=220, border_radius=15, content=cover),
@@ -353,14 +391,16 @@ async def main(p: ft.Page):
     ]
 
     def update_ui_colors(new_accent, new_inactive):
-        nonlocal current_accent, current_inactive
+        nonlocal current_accent, current_inactive, is_dark_theme
         current_accent = new_accent
         current_inactive = new_inactive
         
+        # 更新播放按钮
         playbutton.icon_color = new_accent
         try: playbutton.update()
         except: pass
         
+        # 更新标签
         cover_text.color = new_accent
         info_text.color = new_accent
         try:
@@ -368,6 +408,7 @@ async def main(p: ft.Page):
             info_text.update()
         except: pass
         
+        # 更新进度条 - 关键修复
         track_bg.bgcolor = new_inactive
         track_active.bgcolor = new_accent
         try:
@@ -375,12 +416,37 @@ async def main(p: ft.Page):
             track_active.update()
         except: pass
         
+        # 更新主题状态
+        is_dark_theme = get_theme() == 'dark'
+        
+        # 更新封面页的 Hi-Res 标签
         try:
-            home.controls[0].controls[0].color = new_accent
-            home.controls[0].controls[1].color = new_accent
-            home.update()
+            if len(home.controls) > 1:
+                selected = home.controls[0].selected_index if hasattr(home.controls[0], 'selected_index') else 0
+                home.controls[:] = [home.controls[0]]
+                home.controls.extend(build_cover() if selected == 0 else [
+                    ft.ListView(width=400, expand=True, padding=15, height=320, spacing=10, controls=build_info_rows(info))
+                ])
+                home.update()
         except:
             pass
+
+    # 主题监控 - 用单独的线程检查主题变化
+    cur_theme = get_theme()
+    async def check_theme():
+        nonlocal cur_theme
+        while True:
+            await asyncio.sleep(1)
+            try:
+                nt = get_theme()
+                if nt != cur_theme:
+                    cur_theme = nt
+                    is_dark = nt == 'dark'
+                    new_accent = get_accent_color_from_info(info, is_dark)
+                    update_ui_colors(new_accent, get_inactive())
+            except:
+                pass
+    asyncio.create_task(check_theme())
 
     def get_uw(): return max(0, get_cw() - lm - rm)
     def get_val(x):
@@ -471,24 +537,5 @@ async def main(p: ft.Page):
 
     p.add(ft.Row([ft.Container(expand=True), home, ft.Container(expand=True)]))
     p.update()
-
-    # === 主题监控 ===
-    async def monitor_theme_changes():
-        last_theme = get_theme()
-        last_accent = get_accent()
-        while True:
-            await asyncio.sleep(1)
-            try:
-                current_theme = get_theme()
-                current_accent = get_accent()
-                if current_theme != last_theme or current_accent != last_accent:
-                    new_accent = get_accent_color_from_info(info, current_theme == 'dark')
-                    update_ui_colors(new_accent, get_inactive())
-                    last_theme = current_theme
-                    last_accent = current_accent
-            except:
-                pass
-    
-    asyncio.create_task(monitor_theme_changes())
 
 ft.run(main)
