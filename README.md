@@ -97,6 +97,7 @@ UI 框架	Flet	基于 Flutter 的 Python GUI 框架
 
 ```
 
+```bash
 Melux/
 ├── assets/
 │   └── icon.ico              # 应用图标
@@ -108,6 +109,7 @@ Melux/
 ├── main.py                   # 主程序入口
 ├── README.md                 # 项目说明
 └── LICENSE                   # MIT 许可证
+```
 
 📦 安装包详情
 使用 Inno Setup 制作的安装包提供了专业的安装体验：
