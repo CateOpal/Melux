@@ -85,3 +85,94 @@ pip install flet flet-audio mutagen pillow
 # 4. 运行应用
 python main.py "你的音乐文件"
 
+🛠️ 技术栈与工具
+分类	技术/工具	说明
+UI 框架	Flet	基于 Flutter 的 Python GUI 框架
+音频播放	flet-audio	Flet 音频播放扩展
+元数据解析	mutagen	音频元数据解析库
+图像处理	Pillow (PIL)	图像处理，用于封面主色提取
+系统交互	winreg, ctypes	Windows 注册表与系统 API
+安装程序	Inno Setup	专业的 Windows 安装程序制作工具
+应用图标	AppIcon Forge	开源图标生成工具
+
+Melux/
+├── assets/
+│   └── icon.ico              # 应用图标
+├── info/
+│   ├── __init__.py
+│   └── info_reader.py        # 音频元数据读取模块
+├── screenshots/              # 界面截图
+├── flet_client.zip           # Flet 客户端资源包
+├── main.py                   # 主程序入口
+├── README.md                 # 项目说明
+└── LICENSE                   # MIT 许可证
+
+📦 安装包详情
+使用 Inno Setup 制作的安装包提供了专业的安装体验：
+
+✅ 支持自定义安装路径
+
+✅ 自动创建开始菜单和桌面快捷方式
+
+✅ 安装时自动关联音频文件
+
+✅ 写入标准卸载信息，支持控制面板卸载
+
+✅ 安装完成后提供“立即启动”选项
+
+🖌️ 关于图标
+Melux 的应用图标由开源项目 AppIcon Forge 生成，其主要优点包括：
+
+无需设计基础即可生成专业图标
+
+支持自定义颜色、边框、阴影等
+
+可通过 Iconify 使用超过 20 万个图标
+
+一键导出包含多尺寸的 .ico 格式文件
+
+采用 MIT 许可证，可自由、安全使用
+
+⚠️ 注意事项
+当前版本主要针对 Windows 平台优化
+
+部分格式（如 .dsf、.dsd、.sacd）仅能识别信息，不支持播放
+
+浮点编码的 .wav 文件目前不被支持
+
+首次启动时可能需要联网以下载 Flet 客户端资源
+
+🤝 参与贡献
+欢迎通过 Issue 或 Pull Request 的方式参与贡献。
+
+Fork 本仓库
+
+创建特性分支 (git checkout -b feature/AmazingFeature)
+
+提交更改 (git commit -m 'Add some AmazingFeature')
+
+推送到分支 (git push origin feature/AmazingFeature)
+
+打开一个 Pull Request
+
+📄 许可证
+本项目采用 MIT 许可证 – 详情请见 LICENSE 文件。
+
+🙏 致谢
+Flet – 优秀的 Python GUI 框架
+
+flet-audio – Flet 音频播放扩展
+
+mutagen – 音频元数据解析库
+
+Pillow – Python 图像处理库
+
+AppIcon Forge – 精美的应用图标
+
+Inno Setup – 专业的安装程序制作工具
+
+所有提供反馈和建议的用户
+
+用 ❤️ 制作
+
+README 更新于 2026-08-04
