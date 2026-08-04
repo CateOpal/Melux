@@ -4,7 +4,7 @@
 
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.11.0-blue.svg)](https://www.python.org/)
-[![Flet](https://img.shields.io/badge/flet-0.86.4-blue.svg)](https://flet.dev/)
+[![Flet](https://img.shields.io/badge/flet-0.86.5-blue.svg)](https://flet.dev/)
 [![Platform](https://img.shields.io/badge/platform-Windows-lightgrey.svg)]()
 [![Release](https://img.shields.io/github/v/release/cateopal/melux)](https://github.com/CateOpal/Melux/releases)
 
@@ -32,8 +32,8 @@
 |:---|:---|
 | 🎶 **广泛格式支持** | 支持 `.mp3`、`.wav`、`.flac`、`.ogg`、`.m4a`、`.wma` 等常见格式 |
 | 🎨 **智能界面** | 完美适配 Windows 深色/浅色主题及系统强调色 |
-| 📄 **信息展示** | 自动读取并展示歌曲标题、歌手、专辑、采样率、比特率等详细元数据 |
-| 🖼️ **封面显示** | 自动识别并展示内嵌的专辑封面 |
+| 📄 **信息展示** | 自动读取并展示歌曲标题、歌手、专辑、采样率、比特率等详细元数据（Float WAV、DFF/DSD文件暂不支持） |
+| 🖼️ **封面显示** | 自动识别并展示内嵌的专辑封面并根据封面取色 |
 | 🎚️ **流畅交互** | 进度条支持鼠标 **点击跳转** 和 **拖拽跳转** |
 | 📁 **便捷操作** | 首次运行自动关联；支持双击打开音频文件 |
 | 📦 **ZIP 解压播放** | 支持直接拖拽或双击 `.zip` 压缩包，自动播放内部首个音频文件 |
@@ -43,35 +43,13 @@
 
 ## 🖼️ 界面预览
 
-| 封面视图 | 信息视图 | 信息视图 | 启动页面 |
+| 深色模式 | 浅色模式 | 封面取色 | 信息页面 |
 | :---: | :---: | :---: | :---: |
 | ![1](screenshots/1.png) | ![2](screenshots/2.png) | ![3](screenshots/3.png) | ![4](screenshots/4.png) |
 
-| 不支持 Float WAV | 不支持 DSD/DFF | 文件关联 | 安装程序 |
+| 信息页面 | 不支持 DSD/DFF/Float WAV | 启动页面 | 安装程序 |
 | :---: | :---: | :---: | :---: |
 | ![5](screenshots/5.png) | ![6](screenshots/6.png) | ![7](screenshots/7.png) | ![8](screenshots/8.png) |
-
-<details>
-<summary>📸 点击查看所有截图</summary>
-<br>
-
-| 封面视图 | 信息视图 |
-| :---: | :---: |
-| ![1](screenshots/1.png) | ![2](screenshots/2.png) |
-
-| 播放视图 | 深色模式 |
-| :---: | :---: |
-| ![3](screenshots/3.png) | ![4](screenshots/4.png) |
-
-| 设置 | 音乐库 |
-| :---: | :---: |
-| ![5](screenshots/5.png) | ![6](screenshots/6.png) |
-
-| 均衡器 | 关于 |
-| :---: | :---: |
-| ![7](screenshots/7.png) | ![8](screenshots/8.png) |
-
-</details>
 
 ---
 
@@ -83,6 +61,9 @@
 2. 双击运行，按提示完成安装
 3. 安装后，可从开始菜单或桌面快捷方式启动
 4. 首次启动会自动完成文件关联设置
+5.也可以直接下载Melux-v1.7.exe直接运行
+6.请在你的音乐文件右键->打开方式->选择其他程序->把Melux设为默认便可以双击启动
+7.把文件拖到Melux图标也可以播放
 
 ### 🐍 方式二：从源码运行（开发者）
 
@@ -103,3 +84,4 @@ pip install flet flet-audio mutagen pillow
 
 # 4. 运行应用
 python main.py "你的音乐文件"
+
